@@ -155,11 +155,21 @@ export class WaripoStack extends cdk.Stack {
     const apiDomain = cdk.Fn.select(2, cdk.Fn.split('/', api.apiEndpoint)); // https://xxx.execute-api... → xxx.execute-api...
     // 応答ヘッダー: CSP (動かしてよいスクリプト・通信してよい相手) と安全のためのヘッダー (infra/lib/csp.ts)
     const securityHeaders = securityHeadersPolicy(this, 'SecurityHeaders', { distDir: path.join(root, 'web/dist'), region: this.region });
+    // 画面の URL は index.html を返す。
+    // CloudFront の errorResponses (403/404 → index.html) は /api/* の答えまで置き換えてしまい、
+    // 「権限がありません (403)」などが画面に届かなくなるので使わない。拡張子のない画面の URL だけをここで振り替える
+    const spaRouting = new cloudfront.Function(this, 'SpaRouting', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        "function handler(event) { var r = event.request; if (r.uri.indexOf('.') === -1) { r.uri = '/index.html'; } return r; }",
+      ),
+    });
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         responseHeadersPolicy: securityHeaders,
+        functionAssociations: [{ function: spaRouting, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
       },
       additionalBehaviors: {
         '/api/*': {
@@ -171,7 +181,6 @@ export class WaripoStack extends cdk.Stack {
         },
       },
       defaultRootObject: 'index.html',
-      errorResponses: [403, 404].map((httpStatus) => ({ httpStatus, responseHttpStatus: 200, responsePagePath: '/index.html' })),
       priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
       ...(props.domainName &&
         props.certificateArn && {
