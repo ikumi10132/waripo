@@ -54,11 +54,12 @@ interface Ctx {
 // 通知 (Web プッシュ)。端末の登録と通知の設定は家計簿のテーブルにある
 const push = pushStore(process.env.KAKEIBO_TABLE ?? 'kakeibo');
 const KAKEIBO_URL = 'https://kakeibo.wakalabo.net/';
-const nameOf = (m?: Member) => (m ? m.email.split('@')[0]! : '相手');
+const nameOf = (m?: Member) => (m ? m.name || m.email.split('@')[0]! : '相手');
 
 /** 相手の家計簿に割り勘の明細を入れたことを、相手の iPhone に知らせる (相手が設定でオフにしていれば送らない) */
 async function notifyPartner(c: Ctx, entry: Entry): Promise<void> {
-  const me = nameOf(c.pair.members.find((m) => m.sub === c.me));
+  const stored = c.pair.members.find((m) => m.sub === c.me);
+  const me = nameOf(stored && (await db.withName(stored)));
   const partnerPaid = entry.from === c.partner.sub;
   const body = partnerPaid
     ? `${me} が「${entry.title}」(${yen(entry.amount)}) を割り勘にしました。${me} の負担は ${yen(entry.share ?? 0)} です`
@@ -203,8 +204,10 @@ async function route(event: APIGatewayProxyEventV2WithJWTAuthorizer, me: string)
   switch (event.routeKey) {
     case 'GET /api/summary': {
       const pair = await db.pairOf(me);
-      const meMember = pair?.members.find((m) => m.sub === me) ?? (await db.userBySub(me)) ?? { sub: me, email: '' };
-      const other = pair?.members.find((m) => m.sub !== me) ?? null;
+      const stored = pair?.members.find((m) => m.sub === me);
+      const meMember = stored ? await db.withName(stored) : ((await db.userBySub(me)) ?? { sub: me, email: '' });
+      const partnerStored = pair?.members.find((m) => m.sub !== me);
+      const other = partnerStored ? await db.withName(partnerStored) : null;
       // 申し込み中は「相手」として扱わない (MyKakeibo! の画面も partner を見て割り勘を出すため)
       const active = !!pair && pair.status !== 'pending';
       const entries = active ? await db.listEntries(pair.id) : [];

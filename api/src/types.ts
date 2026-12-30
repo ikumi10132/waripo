@@ -4,6 +4,8 @@ export interface Member {
   /** W-SSO の sub */
   sub: string;
   email: string;
+  /** 表示名 (W-SSO で設定したとき)。画面に出すたびに Cognito から読み、DynamoDB には保存しない */
+  name?: string;
 }
 
 /** 割り勘をする 2 人 */

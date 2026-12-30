@@ -14,8 +14,11 @@ export function dateLabel(date: string): string {
 
 export const monthLabel = (date: string) => `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月`;
 
-/** メールアドレスの @ より前を名前代わりに使う */
-export const nameOf = (m: Member | null | undefined) => (m ? m.email.split('@')[0]! : '相手');
+/** 表示名。未設定ならメールアドレスの @ より前を名前代わりに使う */
+export const nameOf = (m: Member | null | undefined) => (m ? m.name || m.email.split('@')[0]! : '相手');
+
+/** 表示名とメールアドレス。表示名は本人が自由に決められるので、相手を確かめる場面ではメールアドレスも出す */
+export const whoOf = (m: Member) => (m.name ? `${m.name} (${m.email})` : m.email);
 
 /** 自分から見た、その記録での貸し借り (正: 相手に貸した、負: 相手に借りた) */
 export function effectFor(me: string, e: Entry): number {

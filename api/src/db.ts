@@ -43,7 +43,8 @@ async function findUser(filter: string): Promise<Member | undefined> {
   const attr = (n: string) => u?.Attributes?.find((a) => a.Name === n)?.Value;
   const sub = attr('sub');
   const email = attr('email');
-  return sub && email ? { sub, email } : undefined;
+  const name = attr('name');
+  return sub && email ? { sub, email, ...(name ? { name } : {}) } : undefined;
 }
 
 const quote = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
@@ -71,8 +72,20 @@ export async function pairOf(sub: string): Promise<Pair | null> {
 }
 
 /** ペアを申し込む (a が b に)。b が承認するまでは記録できない。どちらかがすでにペア (申し込み中を含む) に入っていたら失敗する */
+/** 今の表示名を付ける (読めなければ、保存してある内容のまま) */
+export async function withName(m: Member): Promise<Member> {
+  try {
+    return (await userBySub(m.sub)) ?? m;
+  } catch (e) {
+    console.warn('name: unavailable', (e as Error).message);
+    return m;
+  }
+}
+
 export async function createPair(a: Member, b: Member): Promise<Pair> {
-  const pair: Pair = { id: shortId(), members: [a, b], createdAt: new Date().toISOString(), status: 'pending', requestedBy: a.sub };
+  // 表示名は後から変わるので保存しない
+  const members = [a, b].map((m) => ({ sub: m.sub, email: m.email }));
+  const pair: Pair = { id: shortId(), members, createdAt: new Date().toISOString(), status: 'pending', requestedBy: a.sub };
   await doc.send(
     new TransactWriteCommand({
       TransactItems: [

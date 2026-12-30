@@ -4,7 +4,7 @@ import { api, AuthError } from './api';
 import { IconApps, IconGear, IconHome, IconLogout, IconPlus, IconScale } from './components/Icons';
 import { InitialForm, SettleForm, SplitForm } from './components/Forms';
 import { getConfig, loadConfig } from './config';
-import { dateLabel, effectFor, monthLabel, myShare, nameOf, yen } from './util';
+import { dateLabel, effectFor, monthLabel, myShare, nameOf, whoOf, yen } from './util';
 import { handleRedirect, isLoggedIn, login, logout, getAccessToken } from './wsso-client';
 import { initLog, logView } from './wakalabo-log';
 
@@ -300,7 +300,7 @@ function Setup({ request, onDone, onError }: { request: Summary['request']; onDo
         <header className="page-head"><h1 className="page-title">はじめに</h1></header>
         <section className="card">
           <h2 className="card-title">相手の承認待ち</h2>
-          <p className="small">{request.partner.email} に割り勘のペアを申し込みました。相手が waripo を開いて「承認する」を押すと、使えるようになります。</p>
+          <p className="small">{whoOf(request.partner)} に割り勘のペアを申し込みました。相手が waripo を開いて「承認する」を押すと、使えるようになります。</p>
           <button className="btn btn-outline" disabled={busy} onClick={() => void run(api.cancelPair, '申し込みを取り消しました')}>申し込みを取り消す</button>
         </section>
       </>
@@ -313,7 +313,7 @@ function Setup({ request, onDone, onError }: { request: Summary['request']; onDo
         <section className="card">
           <h2 className="card-title">ペアの申し込みが届いています</h2>
           <p className="small">
-            {request.partner.email} から、割り勘のペアの申し込みが届いています。承認すると、割り勘の記録をお互いに付けられるようになり、相手が割り勘にした負担分はあなたの MyKakeibo! にも自動で入ります。
+            {whoOf(request.partner)} から、割り勘のペアの申し込みが届いています。承認すると、割り勘の記録をお互いに付けられるようになり、相手が割り勘にした負担分はあなたの MyKakeibo! にも自動で入ります。
           </p>
           <div className="btn-row">
             <button className="btn btn-primary" disabled={busy} onClick={() => void run(api.acceptPair, 'ペアになりました')}>承認する</button>
@@ -348,8 +348,8 @@ function Settings({ data, onModal }: { data: Summary; onModal: (m: Modal) => voi
       <section className="card">
         <h2 className="card-title">割り勘の相手</h2>
         <dl className="kv detail-kv">
-          <dt>あなた</dt><dd>{data.me.email}</dd>
-          <dt>相手</dt><dd>{data.partner?.email}</dd>
+          <dt>あなた</dt><dd>{whoOf(data.me)}</dd>
+          <dt>相手</dt><dd>{data.partner && whoOf(data.partner)}</dd>
         </dl>
       </section>
       <section className="card">
